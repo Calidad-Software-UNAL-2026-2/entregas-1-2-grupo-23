@@ -1,0 +1,66 @@
+name: "Defecto"
+description: "Registrar un defecto encontrado en la verificación (todos los campos son obligatorios)"
+title: "[DEF-XX] <resumen del defecto>"
+projects: ["Calidad-Software-UNAL-2026-2/20"]
+labels: ["defecto"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        *Un reporte incompleto se devuelve antes de asignarse. Prioridad: primero los defectos de protocolo clínico (RNF-12) y de FPS (RNF-04); el resto, por orden de llegada.*
+  - type: input
+    id: requisito
+    attributes:
+      label: Requisito afectado
+      description: RF o RNF con su número precedido de # (por ejemplo, #14).
+    validations:
+      required: true
+  - type: dropdown
+    id: severidad
+    attributes:
+      label: Severidad
+      options:
+        - Crítica (viola el protocolo clínico, pierde datos o bloquea la sesión)
+        - Mayor (incumple un umbral de un RNF)
+        - Menor (no afecta el uso ni un umbral)
+    validations:
+      required: true
+  - type: input
+    id: semilla
+    attributes:
+      label: Semilla de las complicaciones
+      description: Valor registrado al terminar la sesión de prueba.
+    validations:
+      required: true
+  - type: input
+    id: visor
+    attributes:
+      label: Modelo de visor y versión del SDK
+    validations:
+      required: true
+  - type: input
+    id: build
+    attributes:
+      label: Versión del build
+    validations:
+      required: true
+  - type: input
+    id: protocolo
+    attributes:
+      label: Versión del protocolo clínico aprobado
+      description: Escriba "no aplica" si el defecto no involucra una complicación.
+    validations:
+      required: true
+  - type: textarea
+    id: pasos
+    attributes:
+      label: Pasos para reproducirlo, resultado esperado y resultado obtenido
+    validations:
+      required: true
+  - type: textarea
+    id: evidencia
+    attributes:
+      label: Evidencia
+      description: Enlace o adjunto del registro de la sesión o del video del visor.
+    validations:
+      required: true
