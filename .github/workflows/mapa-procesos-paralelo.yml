@@ -1,59 +1,18 @@
 name: "Paso 3 — Mapa de Procesos (paralelo)"
 
-# Úsalo si tu modelo de ciclo de vida SÍ tiene procesos que ocurren en
-# paralelo (dos o más ramas de trabajo simultáneas que luego se unen).
-# Si tu modelo es de flujo único, usa en su lugar
-# "mapa-procesos-flujo-unico.yml".
+# Mapa de procesos clave de SurgicalSim, modelo de ciclo de vida paralelo.
 #
-# ESTRUCTURA DE ESTE WORKFLOW: Requisitos (raíz, secuencial) -> dos
-# ramas que corren en paralelo (Hardware/Firmware y Software/Backend)
-# -> Integración y despliegue (une ambas ramas y cierra el flujo). Es
-# un modelo híbrido secuencial-paralelo-secuencial: antes de dividir el
-# trabajo en paralelo, hace falta un proceso de Requisitos compartido
-# por ambas ramas; y después de que ambas terminan, hace falta un
-# proceso que las integre. Ni todo el ciclo de vida es paralelo, ni
-# todo es secuencial — este ejemplo muestra cómo combinar ambos con
-# "needs:".
+# Estructura: tramo común inicial (necesidades -> requisitos -> arquitectura)
+# -> dos ramas simultáneas (A: contenido clínico y 3D, 3 procesos;
+# B: software, 2 procesos) -> tramo común final (integración -> verificación
+# -> validación con usuarios -> transición). El proceso de arquitectura
+# habilita el paralelismo porque define el contrato de contenido entre ambas
+# ramas (ver wiki 03a y 04c). Las ramas no tienen el mismo largo.
 #
-# EJEMPLO DE ESTE WORKFLOW: un proyecto IoT típico tiene una rama de
-# Hardware/Firmware y una rama de Software/Backend que un equipo
-# desarrolla de forma simultánea, no secuencial — nadie espera a que el
-# firmware esté terminado para empezar el backend. Por eso es un caso
-# natural de procesos en paralelo, a diferencia del flujo único (donde
-# un proceso sí depende de que el anterior termine).
-#
-# Fíjate que las dos ramas de este ejemplo NO tienen el mismo largo (la
-# de Hardware tiene 3 procesos, la de Software tiene 2) — eso es
-# intencional: las ramas en paralelo no tienen por qué tardar lo mismo
-# ni tener la misma cantidad de procesos, solo deben unirse al final o
-# en algún punto.
-#
-# NOTA CONCEPTUAL: que dos jobs corran "en paralelo" en este workflow
-# significa que no hay una condición de carrera entre ellos sobre un
-# mismo archivo — no significa que los equipos de Hardware y Software no
-# se coordinen en la vida real. Por ejemplo, el proceso de Software que
-# monta la API de ingesta necesita saber qué protocolo de comunicación
-# usa el firmware para construir el endpoint correcto — esa es una
-# decisión de diseño que el equipo acuerda al principio del proyecto,
-# no una dependencia de CI entre los dos jobs. Por eso ambas ramas
-# dependen únicamente de "requisitos", y no una de la otra.
-#
-# No hay jobs de "plumbing": el proceso de Requisitos crea el documento
-# de consolidación Y agrega su propia información (en steps separados);
-# el primer proceso de cada rama crea el documento de esa rama Y agrega
-# su propia información (también en steps separados); el job de
-# Integración y despliegue, además de unir ambas ramas al documento de
-# consolidación ya creado por Requisitos, agrega su propia información
-# DESPUÉS de unirlas, y recién ahí hace el commit/push. Sí, esto mezcla
-# la responsabilidad de "consolidar" con la de "ser un proceso más" —
-# es una decisión deliberada para que el grafo de Actions se vea fiel
-# al flujo de procesos real del proyecto, sin jobs intermedios que no
-# aporten información.
-#
-# Cómo adaptarlo a tu propio modelo: reemplaza los procesos de ejemplo
-# de cada rama por los tuyos, renombra los artifacts/archivos si tus
-# ramas no son "hardware" y "software", y ajusta los "needs:" según el
-# orden real de cada rama. Se dispara solo manualmente.
+# El contenido de cada proceso es el mismo de la sección 3.3 de la wiki
+# (03a-Mapa-Procesos-Caracterizacion), sin tipo ni justificación.
+# Las ramas dependen solo del último proceso del tramo común inicial.
+# Se dispara solo manualmente (Actions > Run workflow).
 
 on:
   workflow_dispatch:
@@ -62,38 +21,33 @@ permissions:
   contents: write
 
 jobs:
-  # -----------------------------------------------------------------
-  # Proceso raíz: crea el documento de consolidación (con su
-  # encabezado) en un step, y agrega su propia información en otro
-  # step, independiente. De este proceso dependen ambas ramas.
-  # -----------------------------------------------------------------
-  requisitos:
-    name: "Requisitos"
+  necesidades:
+    name: "Definición de necesidades y requisitos de los interesados (6.4.2)"
     runs-on: ubuntu-latest
     steps:
       - name: Crear documento de consolidación
         run: |
           mkdir -p docs
           cat <<'EOF' > docs/mapa-procesos.md
-          # Mapa de Procesos y Modelo de Ciclo de Vida
+          # Mapa de Procesos y Modelo de Ciclo de Vida – SurgicalSim
 
-          > Generado con el workflow paralelo: Requisitos se ejecuta primero;
-          > luego la rama de Hardware/Firmware (3 procesos) y la rama de
-          > Software/Backend (2 procesos) se ejecutan de forma simultánea; al
-          > final, Integración y despliegue une ambas ramas a este documento.
-          > La definición formal del modelo de ciclo de vida se documenta en
-          > la wiki, página `04c-Modelo-Ciclo-Vida`, no en este archivo.
+          > Generado con el workflow paralelo. Tramo común inicial (necesidades, requisitos,
+          > arquitectura); luego dos ramas simultáneas, **A: contenido clínico y 3D** (3 procesos)
+          > y **B: software** (2 procesos); al final, Integración une ambas ramas y el flujo
+          > sigue en secuencia hasta Transición. Solo se representan los procesos clave;
+          > los estratégicos y de apoyo se caracterizan en la wiki, página `03a-Mapa-Procesos-Caracterizacion`.
+          > El modelo de ciclo de vida se define en la wiki, página `04c-Modelo-Ciclo-Vida`.
 
           EOF
       - name: Agregar este proceso al documento
         run: |
           cat <<'EOF' >> docs/mapa-procesos.md
-          ## Proceso: Requisitos
+          ## Proceso: Definición de necesidades y requisitos de los interesados (6.4.2)
 
-          - **Entradas:** Modelo verbal extendido, necesidades de negocio e interesados
-          - **Actividades:** Elicitación, análisis y especificación de requisitos, tanto para el dispositivo (Hardware) como para la plataforma (Software)
-          - **Salidas:** Documento de especificación de requisitos
-          - **Recursos:** BABOK v3, entrevistas/supuestos del equipo
+          - **Entradas:** Modelo verbal (RFP); extensión del modelo verbal (complicaciones intraoperatorias, Paso 1); decisiones de la reunión del equipo sobre actores y necesidades.
+          - **Actividades:** Identificar a los interesados; definir sus necesidades; desarrollar el concepto de operación (cómo se usará el simulador en la formación); transformar las necesidades en requisitos de los interesados; analizarlos.
+          - **Salidas:** Actores, incluido el experto clínico validador que surge de la extensión (wiki: `02b-Actores`); necesidades de negocio (wiki: `02c-Necesidades-Negocio`); necesidades de los interesados (wiki: `02d-Necesidades-Interesados`).
+          - **Recursos:** BABOK v3; equipo de la consultora; grupo multidisciplinario del cliente (médicos y educadores).
 
           EOF
       - name: Subir artifact
@@ -103,206 +57,329 @@ jobs:
           path: docs/mapa-procesos.md
           overwrite: true
 
-  # ===================================================================
-  # RAMA HARDWARE / FIRMWARE — 3 procesos. El primero depende de
-  # "requisitos" y crea el documento de su propia rama.
-  # ===================================================================
-  rama_hardware_diseno:
-    name: "Diseño de hardware"
+  requisitos:
+    name: "Definición de requisitos de sistema/software (6.4.3)"
+    needs: necesidades
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: mapa-procesos
+          path: docs/
+      - name: Agregar este proceso al documento
+        run: |
+          cat <<'EOF' >> docs/mapa-procesos.md
+          ## Proceso: Definición de requisitos de sistema/software (6.4.3)
+
+          - **Entradas:** Necesidades y requisitos de los interesados (proceso anterior).
+          - **Actividades:** Definir requisitos funcionales por módulo y no funcionales con métrica; definir requisitos de interfaz; analizar los requisitos (consistencia, viabilidad, verificabilidad); gestionarlos y establecer la línea base.
+          - **Salidas:** Línea base de requisitos: módulos MOD-01 a MOD-07 más MOD-00 Transversal, RF-01 a RF-33, RNF-01 a RNF-12 (Issues y vista *Registro de Requisitos*); requisitos de interfaz RI-01 a RI-05 (wiki: `02e-Requisitos-Interfaz`).
+          - **Recursos:** BABOK v3; ISO/IEC 25010; formularios de Issues de GitHub.
+
+          EOF
+      - name: Subir artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mapa-procesos
+          path: docs/mapa-procesos.md
+          overwrite: true
+
+  arquitectura:
+    name: "Definición de la arquitectura (6.4.4)"
     needs: requisitos
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: mapa-procesos
+          path: docs/
+      - name: Agregar este proceso al documento
+        run: |
+          cat <<'EOF' >> docs/mapa-procesos.md
+          ## Proceso: Definición de la arquitectura (6.4.4)
+
+          - **Entradas:** Línea base de requisitos; requisitos de desempeño (RNF-04 a RNF-06) y de escalabilidad (RNF-08); visores de referencia.
+          - **Actividades:** Preparar la definición de la arquitectura; desarrollar los puntos de vista (cliente VR, plataforma de gestión, contenido); modelar las arquitecturas candidatas; relacionar la arquitectura con el diseño; evaluar las candidatas y elegir una.
+          - **Salidas:** Documento de arquitectura (componentes: cliente VR en Unity, servicios de la plataforma, base de datos); contrato de contenido (formato de procedimientos y escenarios, presupuesto de polígonos y texturas por escena para sostener 72 FPS); interfaces externas definidas: visores y controladores VR (RI-01), Unity y herramientas 3D (RI-02), autenticación institucional (RI-03), base de datos de usuarios, sesiones y resultados (RI-04) y repositorio de protocolos clínicos (RI-05).
+          - **Recursos:** Unity; especificaciones de los visores de referencia; arquitecto de software.
+
+          EOF
+      - name: Subir artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mapa-procesos
+          path: docs/mapa-procesos.md
+          overwrite: true
+
+  rama_a_diseno_clinico:
+    name: "Diseño clínico de procedimientos y complicaciones (6.4.5, aplicado al contenido)"
+    needs: arquitectura
     runs-on: ubuntu-latest
     steps:
       - name: Crear documento de la rama
         run: |
           mkdir -p docs
-          cat <<'EOF' > docs/mapa-procesos-rama-hardware.md
-          ## Rama Hardware / Firmware
+          cat <<'EOF' > docs/mapa-procesos-rama-a.md
+          ## Rama A — Contenido clínico y 3D
 
           EOF
       - name: Agregar este proceso
         run: |
-          cat <<'EOF' >> docs/mapa-procesos-rama-hardware.md
-          ### Proceso: Diseño de hardware y selección de componentes
+          cat <<'EOF' >> docs/mapa-procesos-rama-a.md
+          ### Proceso: Diseño clínico de procedimientos y complicaciones (6.4.5, aplicado al contenido)
 
-          - **Entradas:** Requisitos funcionales de sensado/actuación; restricciones de consumo energético y costo
-          - **Actividades:** Selección de sensores y actuadores, diseño del esquemático y la PCB, definición de la arquitectura eléctrica del dispositivo
-          - **Salidas:** Esquemático aprobado, lista de materiales (BOM), prototipo de placa
-          - **Recursos:** Software de diseño electrónico (KiCad/Altium), catálogo de componentes, datasheets de fabricantes
+          - **Entradas:** Contrato de contenido (arquitectura); RF de catálogo, simulación, complicaciones y evaluación (MOD-02 a MOD-05); protocolos clínicos de referencia (RI-05).
+          - **Actividades:** Preparar el diseño de cada procedimiento; definir los pasos, decisiones, errores posibles (los que disparan avisos, RF-25) y métricas específicas de cada uno de los cinco procedimientos (RF-21), con sus umbrales iniciales de aprobación (RF-22); diseñar los escenarios de complicación (hemorragia, paro cardíaco, reacción adversa, RF-16) con su respuesta ante cada decisión del estudiante (RF-17) y su frecuencia según el nivel de experiencia (básico, clínico, interno, residente; RF-03 y RF-15); gestionar el diseño.
+          - **Salidas:** Guiones clínicos de los 5 procedimientos; especificación de escenarios de complicación; lista de assets 3D requeridos.
+          - **Recursos:** Médicos especialistas del grupo multidisciplinario; diseñador instruccional; protocolos clínicos.
 
           EOF
       - name: Subir artifact
         uses: actions/upload-artifact@v4
         with:
-          name: mapa-procesos-rama-hardware
-          path: docs/mapa-procesos-rama-hardware.md
+          name: mapa-procesos-rama-a
+          path: docs/mapa-procesos-rama-a.md
           overwrite: true
 
-  rama_hardware_firmware:
-    name: "Desarrollo de firmware"
-    needs: rama_hardware_diseno
+  rama_a_contenido_3d:
+    name: "Producción de contenido 3D (6.4.7, aplicado al contenido)"
+    needs: rama_a_diseno_clinico
     runs-on: ubuntu-latest
     steps:
       - name: Descargar artifact
         uses: actions/download-artifact@v4
         with:
-          name: mapa-procesos-rama-hardware
+          name: mapa-procesos-rama-a
           path: docs/
       - name: Agregar este proceso
         run: |
-          cat <<'EOF' >> docs/mapa-procesos-rama-hardware.md
-          ### Proceso: Desarrollo de firmware
+          cat <<'EOF' >> docs/mapa-procesos-rama-a.md
+          ### Proceso: Producción de contenido 3D (6.4.7, aplicado al contenido)
 
-          - **Entradas:** Esquemático y BOM aprobados (proceso anterior); requisitos funcionales de sensado/actuación
-          - **Actividades:** Programación del microcontrolador, implementación de drivers de sensores, integración del protocolo de comunicación (LoRaWAN)
-          - **Salidas:** Firmware compilado y versionado; documentación de pines y del protocolo usado
-          - **Recursos:** IDE de firmware (Arduino), kit de desarrollo del microcontrolador, especificación del protocolo elegido
+          - **Entradas:** Guiones clínicos y lista de assets (proceso anterior); presupuesto de polígonos y texturas (contrato de contenido).
+          - **Actividades:** Preparar la producción; modelar el quirófano, la anatomía y el instrumental; animar las respuestas fisiológicas y las complicaciones; optimizar los assets para el presupuesto de desempeño; empaquetar cada procedimiento en el formato del contrato de contenido.
+          - **Salidas:** Paquetes de contenido por procedimiento (modelos, texturas, animaciones, escenarios), versionados.
+          - **Recursos:** Herramientas de modelado 3D (p. ej. Blender); modeladores 3D; referencias anatómicas.
 
           EOF
       - name: Subir artifact
         uses: actions/upload-artifact@v4
         with:
-          name: mapa-procesos-rama-hardware
-          path: docs/mapa-procesos-rama-hardware.md
+          name: mapa-procesos-rama-a
+          path: docs/mapa-procesos-rama-a.md
           overwrite: true
 
-  rama_hardware_pruebas:
-    name: "Pruebas de integración hardware"
-    needs: rama_hardware_firmware
+  rama_a_validacion_clinica:
+    name: "Validación clínica del contenido (6.4.11, aplicado al contenido)"
+    needs: rama_a_contenido_3d
     runs-on: ubuntu-latest
     steps:
       - name: Descargar artifact
         uses: actions/download-artifact@v4
         with:
-          name: mapa-procesos-rama-hardware
+          name: mapa-procesos-rama-a
           path: docs/
       - name: Agregar este proceso
         run: |
-          cat <<'EOF' >> docs/mapa-procesos-rama-hardware.md
-          ### Proceso: Pruebas de integración hardware
+          cat <<'EOF' >> docs/mapa-procesos-rama-a.md
+          ### Proceso: Validación clínica del contenido (6.4.11, aplicado al contenido)
 
-          - **Entradas:** Prototipo de placa (proceso 1); firmware compilado (proceso 2)
-          - **Actividades:** Pruebas de banco (consumo eléctrico, rango de sensado, estabilidad de la comunicación), ajustes de calibración
-          - **Salidas:** Reporte de pruebas de hardware; lista de defectos y ajustes de calibración
-          - **Recursos:** Banco de pruebas, multímetro/osciloscopio, dispositivo prototipo
+          - **Entradas:** Paquetes de contenido (proceso anterior); protocolos clínicos; criterios de aprobación.
+          - **Actividades:** Preparar la validación (criterios y casos de prueba clínicos); ejecutar la revisión con médicos especialistas, con las mismas reglas que tendrá el sistema (RF-19): cada rechazo lleva comentario obligatorio, cada aprobación registra validador y fecha, y un escenario modificado vuelve a quedar pendiente; gestionar los resultados (aprobar o devolver al diseño clínico).
+          - **Salidas:** Contenido clínicamente aprobado (versión congelada en configuración); actas de aprobación; observaciones para corrección.
+          - **Recursos:** Médicos especialistas validadores; visor de referencia; casos de prueba clínicos.
 
           EOF
       - name: Subir artifact
         uses: actions/upload-artifact@v4
         with:
-          name: mapa-procesos-rama-hardware
-          path: docs/mapa-procesos-rama-hardware.md
+          name: mapa-procesos-rama-a
+          path: docs/mapa-procesos-rama-a.md
           overwrite: true
 
-  # ===================================================================
-  # RAMA SOFTWARE / BACKEND — 2 procesos (rama más corta: no necesita
-  # tener el mismo número de procesos que la rama Hardware). El primero
-  # también depende de "requisitos" y crea el documento de su propia
-  # rama.
-  # ===================================================================
-  rama_software_api:
-    name: "API y backend de ingesta"
-    needs: requisitos
+  rama_b_diseno_software:
+    name: "Diseño del software (6.4.5, aplicado al software)"
+    needs: arquitectura
     runs-on: ubuntu-latest
     steps:
       - name: Crear documento de la rama
         run: |
           mkdir -p docs
-          cat <<'EOF' > docs/mapa-procesos-rama-software.md
-          ## Rama Software / Backend
+          cat <<'EOF' > docs/mapa-procesos-rama-b.md
+          ## Rama B — Software
 
           EOF
       - name: Agregar este proceso
         run: |
-          cat <<'EOF' >> docs/mapa-procesos-rama-software.md
-          ### Proceso: Desarrollo de API y backend de ingesta de datos
+          cat <<'EOF' >> docs/mapa-procesos-rama-b.md
+          ### Proceso: Diseño del software (6.4.5, aplicado al software)
 
-          - **Entradas:** Protocolo de comunicación acordado con el equipo de Hardware (decisión de diseño temprana, no una dependencia de CI); requisitos de interfaz (Paso 2)
-          - **Actividades:** Diseño del endpoint de ingesta, implementación del backend, definición del esquema de la base de datos de telemetría
-          - **Salidas:** API de ingesta desplegada en entorno de pruebas; esquema de base de datos
-          - **Recursos:** Framework backend elegido por el equipo, base de datos de series de tiempo, entorno de pruebas
+          - **Entradas:** Documento de arquitectura y contrato de contenido; RF-01 a RF-33; RNF.
+          - **Actividades:** Preparar el diseño; diseñar cada elemento (motor de simulación, interacción con controladores, motor de complicaciones, cálculo de métricas, retroalimentación, plataforma de usuarios, grupos y contenido, base de datos); evaluar alternativas (construir o reutilizar componentes de Unity); gestionar el diseño.
+          - **Salidas:** Especificación de diseño por módulo; modelo de datos; diseño de interfaces de usuario (cliente VR y panel web).
+          - **Recursos:** Unity; herramientas de modelado UML; desarrolladores senior.
 
           EOF
       - name: Subir artifact
         uses: actions/upload-artifact@v4
         with:
-          name: mapa-procesos-rama-software
-          path: docs/mapa-procesos-rama-software.md
+          name: mapa-procesos-rama-b
+          path: docs/mapa-procesos-rama-b.md
           overwrite: true
 
-  rama_software_dashboard:
-    name: "Dashboard de monitoreo"
-    needs: rama_software_api
+  rama_b_construccion:
+    name: "Construcción del software (6.4.7, aplicado al software)"
+    needs: rama_b_diseno_software
     runs-on: ubuntu-latest
     steps:
       - name: Descargar artifact
         uses: actions/download-artifact@v4
         with:
-          name: mapa-procesos-rama-software
+          name: mapa-procesos-rama-b
           path: docs/
       - name: Agregar este proceso
         run: |
-          cat <<'EOF' >> docs/mapa-procesos-rama-software.md
-          ### Proceso: Desarrollo del dashboard de monitoreo
+          cat <<'EOF' >> docs/mapa-procesos-rama-b.md
+          ### Proceso: Construcción del software (6.4.7, aplicado al software)
 
-          - **Entradas:** API de ingesta (proceso anterior); requisitos funcionales de visualización (Paso 2)
-          - **Actividades:** Diseño de las vistas de monitoreo, consumo de la API, despliegue del dashboard
-          - **Salidas:** Dashboard funcional en entorno de pruebas
-          - **Recursos:** Framework frontend elegido por el equipo, librería de gráficos
+          - **Entradas:** Especificación de diseño (proceso anterior); contenido de prueba en el formato del contrato de contenido.
+          - **Actividades:** Preparar la implementación (entornos, estándares de código); implementar los módulos MOD-01 a MOD-07 y las pruebas unitarias; gestionar los resultados (registro de defectos y versiones).
+          - **Salidas:** Cliente VR compilado para los visores de referencia; plataforma de gestión desplegada en pruebas; pruebas unitarias.
+          - **Recursos:** Unity y SDK de los visores; lenguaje y *framework* del backend; repositorio Git; integración continua.
 
           EOF
       - name: Subir artifact
         uses: actions/upload-artifact@v4
         with:
-          name: mapa-procesos-rama-software
-          path: docs/mapa-procesos-rama-software.md
+          name: mapa-procesos-rama-b
+          path: docs/mapa-procesos-rama-b.md
           overwrite: true
 
-  # -----------------------------------------------------------------
-  # Integración y despliegue: se ejecuta cuando AMBAS ramas terminan,
-  # aunque tengan distinto número de procesos. Descarga el documento de
-  # consolidación (de "requisitos") y los dos documentos de rama; en un
-  # step une las ramas a ese documento; en otro step, ya consolidado,
-  # agrega su propia información; y recién después hace el commit/push.
-  # -----------------------------------------------------------------
-  consolidar:
-    name: "Integración y despliegue"
-    needs: [rama_hardware_pruebas, rama_software_dashboard]
+  integracion:
+    name: "Integración (6.4.8)"
+    needs: [rama_a_validacion_clinica, rama_b_construccion]
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: mapa-procesos
+          path: docs/
+      - name: Descargar artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: mapa-procesos-rama-a
+          path: docs/
+      - name: Descargar artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: mapa-procesos-rama-b
+          path: docs/
+      - name: Unir ambas ramas al documento de consolidación
+        run: |
+          cat docs/mapa-procesos-rama-a.md >> docs/mapa-procesos.md
+          cat docs/mapa-procesos-rama-b.md >> docs/mapa-procesos.md
+      - name: Agregar este proceso al documento
+        run: |
+          cat <<'EOF' >> docs/mapa-procesos.md
+          ## Proceso: Integración (6.4.8)
+
+          - **Entradas:** Contenido clínicamente aprobado (rama A); cliente VR y plataforma (rama B).
+          - **Actividades:** Preparar la integración (orden y procedimientos); integrar procedimiento por procedimiento; revisar las interfaces entre contenido, motor y plataforma; gestionar los resultados y anomalías.
+          - **Salidas:** Sistema integrado con los 5 procedimientos y sus complicaciones; registro de anomalías de integración.
+          - **Recursos:** Entorno de pruebas; visores de referencia; equipos de ambas ramas.
+
+          EOF
+      - name: Subir artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mapa-procesos
+          path: docs/mapa-procesos.md
+          overwrite: true
+
+  verificacion:
+    name: "Verificación (6.4.9)"
+    needs: integracion
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: mapa-procesos
+          path: docs/
+      - name: Agregar este proceso al documento
+        run: |
+          cat <<'EOF' >> docs/mapa-procesos.md
+          ## Proceso: Verificación (6.4.9)
+
+          - **Entradas:** Sistema integrado; línea base de requisitos; métricas y umbrales.
+          - **Actividades:** Preparar la verificación (plan y casos de prueba por RF y RNF); ejecutar las pruebas (funcionales, ≥ 72 FPS, carga < 5 s y ≤ 2 s, límite de 2 h, disponibilidad ≥ 95 %, seguridad y privacidad); gestionar los resultados (defectos devueltos a construcción o producción de contenido).
+          - **Salidas:** Informe de verificación; matriz de trazabilidad requisito–prueba; defectos corregidos.
+          - **Recursos:** Visores de referencia; herramientas de *profiling*; equipo de pruebas.
+
+          EOF
+      - name: Subir artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mapa-procesos
+          path: docs/mapa-procesos.md
+          overwrite: true
+
+  validacion:
+    name: "Validación con usuarios (6.4.11)"
+    needs: verificacion
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: mapa-procesos
+          path: docs/
+      - name: Agregar este proceso al documento
+        run: |
+          cat <<'EOF' >> docs/mapa-procesos.md
+          ## Proceso: Validación con usuarios (6.4.11)
+
+          - **Entradas:** Sistema verificado; necesidades de los interesados; criterios de validación.
+          - **Actividades:** Preparar la validación (grupo piloto de estudiantes, instructores y administradores); ejecutar sesiones piloto y aplicar el cuestionario SUS; gestionar los resultados (ajustes de usabilidad).
+          - **Salidas:** Informe de validación con puntaje SUS; ajustes aprobados; aceptación del cliente.
+          - **Recursos:** Grupo piloto de la Universidad; visores; cuestionario SUS.
+
+          EOF
+      - name: Subir artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mapa-procesos
+          path: docs/mapa-procesos.md
+          overwrite: true
+
+  transicion:
+    name: "Transición (6.4.10)"
+    needs: validacion
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           ref: main
-      - name: Descargar artifact de consolidación
+      - name: Descargar artifact
         uses: actions/download-artifact@v4
         with:
           name: mapa-procesos
           path: docs/
-      - name: Descargar artifact rama Hardware
-        uses: actions/download-artifact@v4
-        with:
-          name: mapa-procesos-rama-hardware
-          path: docs/
-      - name: Descargar artifact rama Software
-        uses: actions/download-artifact@v4
-        with:
-          name: mapa-procesos-rama-software
-          path: docs/
-      - name: Unir ambas ramas al documento de consolidación
-        run: |
-          cat docs/mapa-procesos-rama-hardware.md >> docs/mapa-procesos.md
-          cat docs/mapa-procesos-rama-software.md >> docs/mapa-procesos.md
-      - name: Agregar este proceso
+      - name: Agregar este proceso al documento
         run: |
           cat <<'EOF' >> docs/mapa-procesos.md
-          ## Proceso: Integración y despliegue
+          ## Proceso: Transición (6.4.10)
 
-          - **Entradas:** Firmware probado y reporte de pruebas de hardware (rama Hardware); dashboard funcional en entorno de pruebas (rama Software)
-          - **Actividades:** Conexión del dispositivo físico al backend desplegado, validación end-to-end del flujo de datos (sensor → firmware → API → dashboard), ajustes finales de configuración
-          - **Salidas:** Sistema IoT integrado y validado end-to-end
-          - **Recursos:** Dispositivo prototipo, entorno de backend/dashboard desplegado, plan de pruebas de integración
+          - **Entradas:** Sistema validado y aceptado; plan de despliegue.
+          - **Actividades:** Preparar la transición (sitio, visores y servidores); instalar la plataforma y el cliente VR; cargar las cuentas iniciales; capacitar a administradores e instructores; entregar manuales y el plan de mantenimiento; gestionar los resultados de la transición.
+          - **Salidas:** SurgicalSim en producción; usuarios capacitados; manuales; plan de mantenimiento (RNF-11); acta de entrega final.
+          - **Recursos:** Infraestructura de la universidad; equipo de la consultora; material de capacitación.
 
           EOF
       - name: Commit y push
         uses: stefanzweifel/git-auto-commit-action@v5
         with:
-          commit_message: "docs(mapa-procesos): actualizar mapa de procesos (paralelo, ramas Hardware y Software consolidadas)"
+          commit_message: "docs(mapa-procesos): actualizar mapa de procesos de SurgicalSim (paralelo, ramas A y B consolidadas)"
