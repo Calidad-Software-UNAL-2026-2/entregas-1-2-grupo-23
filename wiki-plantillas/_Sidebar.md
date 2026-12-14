@@ -20,7 +20,23 @@
 - Paso 7:
   - [[07a-Aplicacion-Normativa]]
   - [[07b-Molde-Caracterizacion-Proceso]]
-  - _(agregar aquí cada proceso caracterizado: 07c-Proceso-Nombre, 07d-Proceso-Nombre, ... mínimo tres)_
+  - [[07c-Proceso-Evaluación-y-Control-del-Proyecto]]
+  - [[07d-Proceso-Medición]]
+  - [[07e-Proceso-Verificación]]
 - Paso 8:
   - [[08a-PMP]]
   - [[08b-Contrato]]
+
+<!-- entrega-2 -->
+**Entrega 2**
+
+- Paso 1: [[E2-01a-Seleccion-Caracteristicas]]
+- Paso 2: [[E2-02a-Calidad-En-Uso]]
+- Paso 3:
+  - [[E2-03a-Molde-KPI-Proceso]]
+  - [[E2-03b-KPI-Evaluacion-y-Control-del-Proyecto]]
+  - [[E2-03c-KPI-Medicion]]
+  - [[E2-03d-KPI-Verificacion]]
+- Paso 4: [[E2-04a-Ciclo-PDCA]]
+- Paso 5: [[E2-05a-Practicas-Mejora-Continua]]
+- Paso 6: [[08a-PMP]] (actualizar sobre la misma página)
